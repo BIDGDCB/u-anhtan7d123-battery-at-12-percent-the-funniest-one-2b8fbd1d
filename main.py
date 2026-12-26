@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Battery at 12 Percent: The Funniest One-Line Excuse.
 
-Writes the entry line to $OUTPUT_DIR/entry.txt (or /output/entry.txt).
+Validates the entry line, then writes it to $OUTPUT_DIR/entry.txt
+(falling back to /output/entry.txt when OUTPUT_DIR is not set).
 """
 
 import os
+from pathlib import Path
 
 ENTRY = (
     "That 12% was a courtesy estimate; I spent the last of it "
@@ -13,13 +15,29 @@ ENTRY = (
 LIMIT = 140
 
 
-def main() -> None:
-    assert 1 <= len(ENTRY) <= LIMIT, f"entry is {len(ENTRY)} chars, limit {LIMIT}"
-    out_dir = os.environ.get("OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as fh:
-        fh.write(ENTRY)
+def validate(entry: str) -> None:
+    """Check the entry obeys the contest rules before writing it."""
+    if not 1 <= len(entry) <= LIMIT:
+        raise ValueError(f"entry is {len(entry)} chars, must be 1..{LIMIT}")
+    if "\n" in entry or "\r" in entry:
+        raise ValueError("entry must be a single line")
+    lowered = entry.lower()
+    if "http://" in lowered or "https://" in lowered or "www." in lowered:
+        raise ValueError("entry must not contain links")
+
+
+def main() -> Path:
+    """Validate the entry, write it out, and return the written path."""
+    if ENTRY != ENTRY.strip():
+        raise ValueError("entry must not have leading or trailing whitespace")
+    validate(ENTRY)
+    out_dir = Path(os.environ.get("OUTPUT_DIR", "/output"))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / "entry.txt"
+    out_path.write_text(ENTRY, encoding="utf-8")
+    return out_path
 
 
 if __name__ == "__main__":
-    main()
+    written = main()
+    print(f"Wrote {len(ENTRY)} chars to {written}")
